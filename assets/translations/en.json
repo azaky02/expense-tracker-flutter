@@ -408,7 +408,9 @@
     "search": "Search people",
     "sectionAll": "Everyone",
     "sectionIOwe": "I owe them",
-    "sectionOwesMe": "They owe me"
+    "sectionOwesMe": "They owe me",
+    "fromContacts": "Pick from contacts",
+    "contactsFailed": "Couldn't open contacts"
   },
   "ledger": {
     "kind": {
@@ -457,7 +459,12 @@
       "bank": "Bank",
       "transfer": "Transfer",
       "other": "Other"
-    }
+    },
+    "edit": "Edit",
+    "editTitle": "Edit movement",
+    "edited": "Movement updated",
+    "notEditable": "This movement can't be edited",
+    "editLocked": "Already sent to the other person, so it can’t be edited. Cancel it and record it again."
   },
   "statement": {
     "title": "Statement – {name}",

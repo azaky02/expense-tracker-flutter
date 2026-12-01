@@ -20,9 +20,12 @@ import '../../../core/utils/currency.dart';
 
 /// Shared transaction (PPL-03, mockup 12) or settlement (PPL-05, mockup 13) with a person.
 class LedgerEntryFormScreen extends ConsumerStatefulWidget {
-  const LedgerEntryFormScreen({super.key, this.personId, this.settlement = false});
+  const LedgerEntryFormScreen({super.key, this.personId, this.settlement = false, this.entryId});
   final int? personId;
   final bool settlement;
+
+  /// Edit this existing entry instead of creating one.
+  final String? entryId;
 
   @override
   ConsumerState<LedgerEntryFormScreen> createState() => _LedgerEntryFormScreenState();
@@ -45,6 +48,49 @@ class _LedgerEntryFormScreenState extends ConsumerState<LedgerEntryFormScreen> {
     _personId = widget.personId;
     // Loans now live under Installments; entries made here are custody (عهدة).
     _kind = widget.settlement ? LedgerKind.settlement : LedgerKind.advance;
+    if (widget.entryId != null) _loadForEdit(widget.entryId!);
+  }
+
+  Future<void> _loadForEdit(String id) async {
+    final e = await ref.read(ledgerRepositoryProvider).entryById(id);
+    if (e == null || !mounted) return;
+    final accounts = ref.read(accountsProvider).value ?? const <AccountWithBalance>[];
+    setState(() {
+      _personId = e.personId;
+      _kind = e.kind;
+      _direction = e.direction;
+      _amount.text = e.amount.toStringAsFixed(2);
+      _description.text = e.description ?? '';
+      _date = e.date;
+      for (final a in accounts) {
+        if (a.account.name == e.paymentMethod) _accountId = a.account.id;
+      }
+    });
+  }
+
+  Future<void> _saveEdit(LedgerDirection direction) async {
+    if (_saving || _amountValue <= 0) return;
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(ledgerRepositoryProvider)
+          .updateEntry(
+            widget.entryId!,
+            direction: direction,
+            amount: _amountValue,
+            date: _date,
+            description: _description.text,
+            paymentMethod: _accountName(),
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ledger.edited'.tr())));
+      context.pop();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ledger.notEditable'.tr())));
+      }
+    }
   }
 
   @override
@@ -194,20 +240,21 @@ class _LedgerEntryFormScreenState extends ConsumerState<LedgerEntryFormScreen> {
     final shared = selected != null && ((selected.person.email?.isNotEmpty ?? false) || (selected.person.phone?.isNotEmpty ?? false));
     final isSettlement = _kind == LedgerKind.settlement;
     final theme = Theme.of(context);
-    final title = isSettlement && selected != null
+    final editing = widget.entryId != null;
+    void onSave() => editing ? _saveEdit(direction) : _save(direction, shared);
+    final title = editing
+        ? 'ledger.editTitle'.tr()
+        : isSettlement && selected != null
         ? 'ledger.settlementWith'.tr(namedArgs: {'name': selected.person.name})
         : (isSettlement ? 'ledger.settlementTitle' : 'ledger.newTitle').tr();
 
     return Scaffold(
-      appBar: BrandFormAppBar(
-        title: title,
-        onSave: _saving || _personId == null || _amountValue <= 0 ? null : () => _save(direction, shared),
-      ),
+      appBar: BrandFormAppBar(title: title, onSave: _saving || _personId == null || _amountValue <= 0 ? null : onSave),
       body: StickySaveLayout(
         button: BigSaveButton(
           label: (isSettlement ? 'ledger.saveSettlement' : 'ledger.save').tr(),
           busy: _saving,
-          onPressed: _personId == null || _amountValue <= 0 ? null : () => _save(direction, shared),
+          onPressed: _personId == null || _amountValue <= 0 ? null : onSave,
         ),
         children: [
           if (isSettlement && selected != null)
@@ -226,7 +273,9 @@ class _LedgerEntryFormScreenState extends ConsumerState<LedgerEntryFormScreen> {
             text: selected?.person.name ?? 'ledger.choosePerson'.tr(),
             placeholder: selected == null,
             leading: selected == null ? null : PersonAvatar(name: selected.person.name, color: DS.primary, size: 28),
-            onTap: () => _pickPerson(people),
+            onTap: () {
+              if (!editing) _pickPerson(people);
+            },
           ),
           if (!isSettlement) ...[
             FieldLabel('ledger.kindLabel'.tr()),
@@ -286,7 +335,7 @@ class _LedgerEntryFormScreenState extends ConsumerState<LedgerEntryFormScreen> {
             maxLines: 4,
             decoration: InputDecoration(hintText: 'ledger.descriptionHint'.tr()),
           ),
-          if (shared)
+          if (shared && !editing)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _notify,

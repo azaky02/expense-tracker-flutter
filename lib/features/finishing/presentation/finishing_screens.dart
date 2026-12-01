@@ -1044,7 +1044,7 @@ class _FinishingEventFormScreenState extends ConsumerState<FinishingEventFormScr
             previousBalance: _egp(before),
             currentBalance: _egp(after),
           );
-          await openWhatsApp(context, digits, message);
+          if (mounted) await openWhatsApp(context, digits, message);
         }
       } else if (!p.whatsApp || digits == null) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('finishing.saved'.tr())));

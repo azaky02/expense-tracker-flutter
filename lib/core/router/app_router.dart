@@ -253,6 +253,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           child: LedgerEntryFormScreen(
             personId: int.tryParse(state.uri.queryParameters['personId'] ?? ''),
             settlement: state.uri.queryParameters['kind'] == 'settlement',
+            entryId: state.uri.queryParameters['edit'],
           ),
         ),
       ),

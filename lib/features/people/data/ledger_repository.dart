@@ -276,6 +276,48 @@ class LedgerRepository {
     return id;
   }
 
+  /// An entry can be edited while it is still only on this phone: made by me, not linked to the
+  /// other person's account, and not yet sent to the server (its "create" is still queued).
+  static bool canEdit(LedgerEntry e) =>
+      e.createdByMe && e.counterpartUserId == null && e.queued && (e.status == LedgerStatus.confirmed || e.status == LedgerStatus.pending);
+
+  /// Edits an entry (see [canEdit]) and its queued "create", so what is sent later matches.
+  Future<void> updateEntry(
+    String entryId, {
+    required LedgerDirection direction,
+    required double amount,
+    required DateTime date,
+    String? description,
+    String? paymentMethod,
+  }) => _db.transaction(() async {
+    final e = await (_db.select(_db.ledgerEntries)..where((x) => x.entryId.equals(entryId))).getSingle();
+    if (!canEdit(e)) throw StateError('not editable');
+    if (amount <= 0) throw ArgumentError.value(amount, 'amount');
+    await (_db.update(_db.ledgerEntries)..where((x) => x.entryId.equals(entryId))).write(
+      LedgerEntriesCompanion(
+        direction: Value(direction),
+        amount: Value(amount),
+        date: Value(date),
+        description: Value(_blank(description)),
+        paymentMethod: Value(paymentMethod),
+      ),
+    );
+    final ops = await (_db.select(_db.ledgerOutbox)..where((o) => o.entryId.equals(entryId) & o.op.equals('create'))).get();
+    for (final o in ops) {
+      final body = jsonDecode(o.payload) as Map<String, dynamic>;
+      body['direction'] = direction.name.toUpperCase();
+      body['amount'] = amount;
+      body['date'] = _ymd(date);
+      body['description'] = _blank(description);
+      body['paymentMethod'] = paymentMethod;
+      body.removeWhere((k, v) => v == null);
+      await (_db.update(_db.ledgerOutbox)..where((x) => x.id.equals(o.id))).write(LedgerOutboxCompanion(payload: Value(jsonEncode(body))));
+    }
+  });
+
+  Future<LedgerEntry?> entryById(String entryId) =>
+      (_db.select(_db.ledgerEntries)..where((x) => x.entryId.equals(entryId))).getSingleOrNull();
+
   Future<void> confirm(String entryId) => _transition(entryId, 'confirm', LedgerStatus.confirmed);
   Future<void> reject(String entryId, String? reason) => _transition(entryId, 'reject', LedgerStatus.rejected, {'reason': _blank(reason)});
   Future<void> cancel(String entryId) => _transition(entryId, 'cancel', LedgerStatus.cancelled);

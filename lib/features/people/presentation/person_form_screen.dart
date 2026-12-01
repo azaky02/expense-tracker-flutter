@@ -1,7 +1,11 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_native_contact_picker/flutter_native_contact_picker.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../../core/security/lock_provider.dart';
 
 import 'people_providers.dart';
 
@@ -57,6 +61,21 @@ class _PersonFormScreenState extends ConsumerState<PersonFormScreen> {
     }
   }
 
+  /// Fills name and phone from a contact chosen in the phone's own picker (no contacts permission).
+  Future<void> _pickContact() async {
+    try {
+      final c = await LockNotifier.runWithoutLock(() => FlutterNativeContactPicker().selectPhoneNumber());
+      if (c == null || !mounted) return;
+      setState(() {
+        if ((c.fullName ?? '').trim().isNotEmpty) _name.text = c.fullName!.trim();
+        final phone = c.selectedPhoneNumber ?? ((c.phoneNumbers?.isNotEmpty ?? false) ? c.phoneNumbers!.first : null);
+        if (phone != null) _phone.text = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+      });
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('people.contactsFailed'.tr(context: context))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.personId != null && !_loaded) {
@@ -95,6 +114,14 @@ class _PersonFormScreenState extends ConsumerState<PersonFormScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (!kIsWeb) ...[
+            OutlinedButton.icon(
+              onPressed: _pickContact,
+              icon: const Icon(Icons.contacts_outlined),
+              label: Text('people.fromContacts'.tr(context: context)),
+            ),
+            const SizedBox(height: 12),
+          ],
           TextField(
             controller: _name,
             autofocus: widget.personId == null,

@@ -272,6 +272,24 @@ Future<void> showEntrySheet(BuildContext context, WidgetRef ref, LedgerEntry e) 
                   ),
                 ],
               ),
+            if (LedgerRepository.canEdit(e))
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  context.push('/ledger/new?personId=${e.personId}&edit=${Uri.encodeQueryComponent(e.entryId)}');
+                },
+                icon: const Icon(Icons.edit_outlined),
+                label: Text('ledger.edit'.tr(context: ctx)),
+              )
+            else if (e.createdByMe && (e.status == LedgerStatus.confirmed || e.status == LedgerStatus.pending))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  'ledger.editLocked'.tr(context: ctx),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+              ),
             if (canCancel)
               TextButton(
                 onPressed: () async {
