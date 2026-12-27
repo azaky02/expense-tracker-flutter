@@ -92,7 +92,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       if (!mounted) return;
       await shareTextFile(context, content: content, name: 'Masarefy_backup_$stamp.masarefy', subject: 'Masarefy backup $stamp');
     } catch (e) {
-      _toast('backup.exportFailed'.tr());
+      _toast('${'backup.exportFailed'.tr()}\n$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

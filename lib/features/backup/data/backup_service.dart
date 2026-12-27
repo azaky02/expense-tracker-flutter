@@ -62,9 +62,17 @@ class BackupService {
     return {'schemaVersion': _db.schemaVersion, 'createdAt': DateTime.now().toUtc().toIso8601String(), 'tables': tables};
   }
 
+  // On the web (sqlite wasm) some values come back as BigInt / typed data that jsonEncode rejects.
+  static Object? _encodable(Object? v) {
+    if (v is BigInt) return v.isValidInt ? v.toInt() : v.toString();
+    if (v is List) return v.toList();
+    if (v is DateTime) return v.millisecondsSinceEpoch ~/ 1000;
+    return v.toString();
+  }
+
   /// Returns the encrypted backup file content.
   Future<String> export(String password) async {
-    final plain = utf8.encode(jsonEncode(await _dump()));
+    final plain = utf8.encode(jsonEncode(await _dump(), toEncodable: _encodable));
     final rnd = Random.secure();
     final salt = List<int>.generate(16, (_) => rnd.nextInt(256));
     final algo = AesGcm.with256bits();
