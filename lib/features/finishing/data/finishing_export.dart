@@ -77,7 +77,7 @@ Future<Uint8List> buildProjectPdf(ProjectDetails d, Tr t, String lang) async {
     cellStyle: const pw.TextStyle(fontSize: 8),
     cellAlignment: rtl ? pw.Alignment.centerRight : pw.Alignment.centerLeft,
     oddRowDecoration: const pw.BoxDecoration(color: light),
-    cellBuilder: (col, row, v) => pdfCell('$v', 8),
+    cellBuilder: (col, v, row) => pdfCell('$v', 8),
   );
 
   final doc = pw.Document(theme: theme, title: p.name);
